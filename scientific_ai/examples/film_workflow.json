@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "steps": [
+    {
+      "id": "spectrum",
+      "operation": "optics.reflectance",
+      "parameters": {
+        "wavelength_nm": [
+          450,
+          500,
+          550,
+          600,
+          650,
+          700,
+          750,
+          800
+        ],
+        "thickness_nm": 120
+      }
+    },
+    {
+      "id": "inference",
+      "operation": "optics.fit",
+      "parameters": {
+        "wavelength_nm": [
+          450,
+          500,
+          550,
+          600,
+          650,
+          700,
+          750,
+          800
+        ],
+        "reflectance": {
+          "$ref": "spectrum"
+        },
+        "sigma": 0.002
+      }
+    }
+  ]
+}
