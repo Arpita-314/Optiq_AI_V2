@@ -31,8 +31,14 @@ def film_job(wavelength, values, sigma, initial=100):
         return {"wavelength_nm":w.tolist(),"observed":y.tolist(),"predicted":model([d]).tolist(),"next_measurement":ranked}
     return execute([Node("fit",infer),Node("report",report,("fit",))])
 
-def handler(store):
+def handler(store, jobs=None, registry=None):
+    if jobs is not None and registry is None:
+        from .plugins import standard_registry
+        registry = standard_registry()
+
     class Handler(BaseHTTPRequestHandler):
+        timeout = 15
+
         def send_json(self,obj,status=200):
             body=json.dumps(obj,allow_nan=False).encode()
             self.send_response(status); self.send_header("Content-Type","application/json"); self.send_header("Content-Length",str(len(body))); self.send_header("Cache-Control","no-store"); self.end_headers(); self.wfile.write(body)
@@ -43,6 +49,11 @@ def handler(store):
                 self.send_response(200); self.send_header("Content-Type","text/html; charset=utf-8"); self.send_header("Content-Length",str(len(body))); self.end_headers(); self.wfile.write(body)
             elif path=="/api/health": self.send_json({"status":"ok"})
             elif path=="/api/runs": self.send_json(store.list())
+            elif jobs is not None and path == "/api/operations":
+                self.send_json(registry.catalog())
+            elif jobs is not None and path.startswith("/api/jobs/"):
+                job = jobs.get(path[len("/api/jobs/"):])
+                self.send_json(job if job else {"error": "not found"}, 200 if job else 404)
             elif path.startswith("/api/runs/"):
                 record=store.get(path.rsplit("/",1)[1]); self.send_json(record if record else {"error":"not found"},200 if record else 404)
             else: self.send_json({"error":"not found"},404)
@@ -55,6 +66,9 @@ def handler(store):
                 if self.headers.get_content_type()!="application/json": raise ValueError("JSON required")
                 data=json.loads(self.rfile.read(size))
                 if not isinstance(data,dict): raise ValueError("JSON object required")
+                if self.path == "/api/jobs" and jobs is not None:
+                    job = jobs.submit(data, registry, request_key=self.headers.get("Idempotency-Key"))
+                    return self.send_json(job, 202)
                 if self.path=="/api/demo": result={"kind":"synthetic_demo","result":run(int(data.get("seed",42)))}
                 elif self.path=="/api/fit":
                     result={"kind":"thin_film","result":film_job(data["wavelength_nm"],data["reflectance"],data["sigma"],data.get("initial_nm",100))}
@@ -65,9 +79,18 @@ def handler(store):
     return Handler
 
 def main():
-    p=argparse.ArgumentParser(); p.add_argument("--port",type=int,default=8000); p.add_argument("--db",default="optiqai-runs.sqlite3")
-    a=p.parse_args()
-    with ThreadingHTTPServer(("127.0.0.1",a.port),handler(RunStore(a.db))) as server:
-        print("OptiqAI running at http://127.0.0.1:"+str(a.port),flush=True); server.serve_forever()
+    from .jobs import JobStore
 
-if __name__=="__main__": main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--db", default="optiqai-runs.sqlite3")
+    parser.add_argument("--enable-jobs", action="store_true")
+    args = parser.parse_args()
+    jobs = JobStore(args.db) if args.enable_jobs else None
+    with ThreadingHTTPServer(("127.0.0.1", args.port), handler(RunStore(args.db), jobs)) as server:
+        print(f"OptiqAI running at http://127.0.0.1:{server.server_port}", flush=True)
+        server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()
