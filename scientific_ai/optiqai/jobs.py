@@ -23,6 +23,7 @@ class JobStore:
             raise ValueError("Jobs require a persistent database file")
         with self._connect() as db:
             db.execute("PRAGMA journal_mode=WAL").fetchone()
+            db.execute("BEGIN IMMEDIATE")
             db.execute("""
                 CREATE TABLE IF NOT EXISTS workflow_jobs (
                     id TEXT PRIMARY KEY,
@@ -40,6 +41,9 @@ class JobStore:
                     error TEXT
                 )
             """)
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(workflow_jobs)")}
+            if "request_sha256" not in columns:
+                db.execute("ALTER TABLE workflow_jobs ADD COLUMN request_sha256 TEXT")
             db.execute("""
                 CREATE INDEX IF NOT EXISTS workflow_jobs_queue
                 ON workflow_jobs(state, created, id)
@@ -68,10 +72,17 @@ class JobStore:
             existing = None
             if request_key is not None:
                 existing = db.execute(
-                    "SELECT id, request_sha256 FROM workflow_jobs WHERE request_key = ?", (request_key,)
+                    "SELECT id, request_sha256, spec_sha256 FROM workflow_jobs WHERE request_key = ?",
+                    (request_key,),
                 ).fetchone()
             if existing is not None:
-                if existing["request_sha256"] != request["sha256"]:
+                if existing["request_sha256"] is None:
+                    pinned = trace(pin_spec(request["payload"], registry))
+                    if existing["spec_sha256"] != pinned["sha256"]:
+                        raise ValueError("Request key already used for a different workflow")
+                    db.execute("UPDATE workflow_jobs SET request_sha256 = ? WHERE id = ?",
+                               (request["sha256"], existing["id"]))
+                elif existing["request_sha256"] != request["sha256"]:
                     raise ValueError("Request key already used for a different workflow")
                 job_id = existing["id"]
             else:

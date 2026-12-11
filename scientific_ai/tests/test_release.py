@@ -1,4 +1,5 @@
 import json
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from http.server import ThreadingHTTPServer
@@ -60,6 +61,28 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(first["id"], repeated["id"])
         result = work_once(self.jobs, self.registry)
         self.assertEqual(result["result"]["outputs"]["sample"], {"value": 21})
+
+    def test_upgrades_existing_queue_and_preserves_pending_job(self):
+        spec = workflow(parameters={"value": 21})
+        first = self.jobs.submit(spec, self.registry, request_key="upgrade")
+        with sqlite3.connect(self.path) as db:
+            db.execute("ALTER TABLE workflow_jobs RENAME TO new_queue")
+            db.execute("""
+                CREATE TABLE workflow_jobs (
+                    id TEXT PRIMARY KEY, request_key TEXT UNIQUE, spec TEXT NOT NULL,
+                    spec_sha256 TEXT NOT NULL, state TEXT NOT NULL, created TEXT NOT NULL,
+                    updated TEXT NOT NULL, attempt INTEGER NOT NULL DEFAULT 0,
+                    claim TEXT, result TEXT, result_sha256 TEXT, error TEXT
+                )
+            """)
+            db.execute("""
+                INSERT INTO workflow_jobs SELECT id, request_key, spec, spec_sha256, state,
+                    created, updated, attempt, claim, result, result_sha256, error FROM new_queue
+            """)
+            db.execute("DROP TABLE new_queue")
+        upgraded = JobStore(self.path)
+        self.assertEqual(upgraded.submit(spec, self.registry, request_key="upgrade")["id"], first["id"])
+        self.assertEqual(work_once(upgraded, self.registry)["result"]["outputs"]["sample"], {"value": 21})
 
     def test_reference_mutation_does_not_change_previous_output(self):
         self.registry.register(Operation("pop", "1", lambda p: p["value"].pop()))
