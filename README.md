@@ -33,3 +33,7 @@ No validated real-instrument integrations, calibrated cross-instrument transfer,
 Run `python -m optiqai catalog`, `python -m optiqai benchmark`, or `python -m optiqai demo` from the installed package. The benchmark trains a ridge-regression inverse surrogate on synthetic spectra and compares against classical fitting and a constant baseline. A simulated spectrometer and CSV adapter are available. See [validation protocol](scientific_ai/VALIDATION.md).
 
 Container: `cd scientific_ai && docker build -t optiqai . && docker run --rm optiqai` (CLI demo).
+
+## Configurable workflows (v0.4)
+
+`python -m optiqai workflow --spec examples/film_workflow.json` executes a versioned JSON graph from the scientific_ai directory. `python -m optiqai operations` lists built-in operations. See [plugin documentation](scientific_ai/PLUGINS.md). External plugins must be installed locally and explicitly trusted.

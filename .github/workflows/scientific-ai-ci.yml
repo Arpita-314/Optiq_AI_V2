@@ -21,3 +21,4 @@ jobs:
       - run: python -m optiqai.demo > demo.json
       - run: python -m optiqai benchmark
       - run: python -m optiqai catalog
+      - run: python -m optiqai workflow --spec examples/film_workflow.json
