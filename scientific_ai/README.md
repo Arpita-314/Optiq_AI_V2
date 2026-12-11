@@ -40,3 +40,5 @@ Use a local filesystem for SQLite. The queue is single-host. Remote or multi-ten
 Implement an operation that accepts a JSON parameter object and returns finite JSON data. Register it with an explicit name and version. The Python SDK can use a custom registry for direct workflows and durable workers. Keep registered versions available for queued jobs. See [Plugins](PLUGINS.md).
 
 See [Validation](VALIDATION.md) for numerical tolerances, synthetic data assumptions, and the measurements required to validate performance on physical instruments.
+
+See the [thin-film batch pilot](PILOT.md) for comparing reflectance CSVs to reference thicknesses.
