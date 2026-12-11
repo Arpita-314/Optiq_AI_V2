@@ -27,3 +27,9 @@ Open http://127.0.0.1:8000 for real numerical execution, spectral fitting and lo
 ## Limits
 
 No validated real-instrument integrations, calibrated cross-instrument transfer, trained AI, global uncertainty guarantees or enterprise observability yet. The optical examples are simplified research models. See [SDK documentation](scientific_ai/README.md).
+
+## Developer tools (v0.3)
+
+Run `python -m optiqai catalog`, `python -m optiqai benchmark`, or `python -m optiqai demo` from the installed package. The benchmark trains a ridge-regression inverse surrogate on synthetic spectra and compares against classical fitting and a constant baseline. A simulated spectrometer and CSV adapter are available. See [validation protocol](scientific_ai/VALIDATION.md).
+
+Container: `cd scientific_ai && docker build -t optiqai . && docker run --rm optiqai` (CLI demo).
