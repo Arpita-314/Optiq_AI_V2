@@ -2,7 +2,6 @@
 from dataclasses import dataclass
 from typing import Callable
 from importlib.metadata import entry_points
-from .core import trace
 
 @dataclass(frozen=True)
 class Operation:
@@ -12,16 +11,36 @@ class Operation:
     description: str = ""
 
 class PluginRegistry:
-    def __init__(self): self._operations={}
-    def register(self, op):
-        if not isinstance(op,Operation) or not op.name or not op.version or not callable(op.function) or op.name in self._operations:
-            raise ValueError("Invalid or duplicate operation")
-        self._operations[op.name]=op
-    def resolve(self,name):
-        if name not in self._operations: raise ValueError("Unknown operation: "+name)
-        return self._operations[name]
+    def __init__(self):
+        self._operations = {}
+        self._defaults = {}
+
+    def register(self, op, *, default=False):
+        if (not isinstance(op, Operation) or not isinstance(op.name, str)
+                or not op.name or not isinstance(op.version, str)
+                or not op.version or not callable(op.function)):
+            raise ValueError("Invalid operation")
+        key = (op.name, op.version)
+        if key in self._operations:
+            raise ValueError("Duplicate operation version")
+        self._operations[key] = op
+        if default or op.name not in self._defaults:
+            self._defaults[op.name] = op.version
+
+    def resolve(self, name, version=None):
+        if not isinstance(name, str) or (version is not None and not isinstance(version, str)):
+            raise ValueError("Expected operation name and optional version")
+        operation = self._operations.get((name, version or self._defaults.get(name)))
+        if operation is None:
+            raise ValueError(f"Unknown operation or version: {name} ({version})")
+        return operation
+
     def catalog(self):
-        return [{"name":o.name,"version":o.version,"description":o.description} for o in self._operations.values()]
+        return [
+            {"name": op.name, "version": op.version, "description": op.description}
+            for op in self._operations.values()
+        ]
+
     def load_installed(self,allowlist):
         """Load only explicitly trusted installed entry points. Python code is not sandboxed."""
         for ep in entry_points(group="optiqai.operations"):

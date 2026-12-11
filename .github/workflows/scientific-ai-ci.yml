@@ -6,6 +6,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         python: ['3.10', '3.12']
     defaults:
@@ -16,9 +17,28 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: python -m pip install -e .
-      - run: python -m unittest discover -s tests -v
-      - run: python -m optiqai.demo > demo.json
-      - run: python -m optiqai benchmark
-      - run: python -m optiqai catalog
-      - run: python -m optiqai workflow --spec examples/film_workflow.json
+      - name: Build and install wheel
+        run: |
+          python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/wheels" .
+          python -m pip install "$RUNNER_TEMP"/wheels/*.whl
+          python -m pip check
+      - name: Test the installed package
+        working-directory: ${{ runner.temp }}
+        run: python -m unittest discover -s "$GITHUB_WORKSPACE/scientific_ai/tests" -v
+      - name: Exercise engine and installed CLI
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -m optiqai.demo > demo.json
+          optiqai benchmark
+          optiqai catalog
+          spec="$GITHUB_WORKSPACE/scientific_ai/examples/film_workflow.json"
+          optiqai workflow --spec "$spec"
+          optiqai submit --spec "$spec" --db workflow.sqlite3 --request-key ci
+          optiqai worker --once --db workflow.sqlite3
+          optiqai scientific-benchmark > scientific-benchmark.json
+      - name: Upload benchmark report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scientific-benchmark-python-${{ matrix.python }}
+          path: ${{ runner.temp }}/scientific-benchmark.json
