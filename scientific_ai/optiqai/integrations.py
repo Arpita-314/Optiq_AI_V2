@@ -14,7 +14,7 @@ def numpy_model(function):
     """Wrap a trusted numerical callable as a JSON-compatible operation."""
     def run(parameters):
         result=np.asarray(function(**parameters))
-        if np.iscomplexobj(result): return {"real":result.real.tolist(),"imag":result.imag.tolist()}
         if not np.isfinite(result).all(): raise ValueError("Nonfinite output")
+        if np.iscomplexobj(result): return {"real":result.real.tolist(),"imag":result.imag.tolist()}
         return result.tolist()
     return run
