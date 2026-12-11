@@ -12,3 +12,11 @@ The initial release is local and research-stage. Synthetic benchmarks are not ev
 8. No automatic hardware control without instrument-specific limits and supervised safety review.
 
 The registry is local and trusted, not a remote marketplace. The container runs a CLI demo by default; the workbench remains loopback-only.
+
+## Reproduce the numerical and synthetic benchmarks
+
+Run `optiqai scientific-benchmark --seed 42 --trials 128` after installing the wheel. The command writes JSON, reports the NumPy and SciPy versions, and exits nonzero when an analytic reference exceeds its tolerance. CI retains the report for each Python version.
+
+The analytical checks cover zero-thickness Fresnel reflectance, Lorentzian half-depth, phase of a single Fourier mode under periodic Fresnel propagation, and an ODE with a closed-form exponential solution. The thin-film study generates independent in-model observations with additive Gaussian noise. It reports fit MAE and empirical coverage for interior solutions with estimable local covariance. The independent holdout benchmark compares the learned ridge surrogate, classical fitting, and a constant baseline. Those empirical metrics are observations for the given seed and settings.
+
+The examples use a simplified optical model and synthetic data. Validation on physical instruments requires independently measured references, calibration metadata, and repeat acquisitions.

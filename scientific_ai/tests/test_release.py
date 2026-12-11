@@ -52,6 +52,15 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(run_spec(pinned, self.registry)["outputs"]["sample"], {"value": 21})
         self.assertEqual(run_spec(spec, self.registry)["outputs"]["sample"], 42)
 
+    def test_idempotent_submission_retains_original_default(self):
+        spec = workflow(parameters={"value": 21})
+        first = self.jobs.submit(spec, self.registry, request_key="stable")
+        self.registry.register(Operation("identity", "2", lambda parameters: 42), default=True)
+        repeated = self.jobs.submit(spec, self.registry, request_key="stable")
+        self.assertEqual(first["id"], repeated["id"])
+        result = work_once(self.jobs, self.registry)
+        self.assertEqual(result["result"]["outputs"]["sample"], {"value": 21})
+
     def test_reference_mutation_does_not_change_previous_output(self):
         self.registry.register(Operation("pop", "1", lambda p: p["value"].pop()))
         spec = workflow(parameters={"items": [1, 2]})

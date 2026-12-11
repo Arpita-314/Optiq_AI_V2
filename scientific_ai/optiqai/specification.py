@@ -60,7 +60,9 @@ def _compile(spec, registry):
         version = step.get("operation_version")
         if "operation_version" in step and (not isinstance(version, str) or not version):
             raise ValueError("Expected a nonempty operation version")
-        operation = registry.resolve(step.get("operation"), version)
+        operation_name = step.get("operation")
+        operation = (registry.resolve(operation_name) if version is None
+                     else registry.resolve(operation_name, version))
         parameters = step.get("parameters", {})
         if not isinstance(parameters, dict):
             raise ValueError("Expected parameter object")

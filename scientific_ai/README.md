@@ -1,25 +1,42 @@
-# OptiqAI Scientific AI Core (v0.1)
+# OptiqAI Scientific SDK
 
-An offline, research-stage scientific inference and evaluation SDK in the existing OptiqAI repository. Existing frontend and deployment settings are preserved.
+OptiqAI runs numerical models, inference and evaluation as versioned scientific workflows. It provides a Python SDK, an installed CLI, and a single-user workbench. The original frontend remains a separate prototype in the repository.
 
-## Quickstart
+## Install and run
+
+From this directory with Python 3.10 or later:
+
 ```bash
-cd scientific_ai
-python -m pip install -e .
-python -m unittest discover -s tests -v
-python -m optiqai.demo
+python -m pip install .
+optiqai operations
+optiqai validate --spec examples/film_workflow.json
+optiqai workflow --spec examples/film_workflow.json
+optiqai scientific-benchmark --seed 42 --trials 128
+python -m optiqai.server
 ```
 
-## Architecture
+Open http://127.0.0.1:8000 for the workbench. The server binds to loopback and assumes a single trusted user.
 
-Measurement (values, noise, units) -> physical forward model -> constrained least-squares inference -> residual evaluation -> local uncertainty / measurement ranking -> content hash.
+## Durable workflows
 
-Three seeded reference workflows: single-film reflectance, Gaussian PSF imaging, Lorentzian resonator fitting. The imaging example is a sharpening baseline, not a trained AI model. The ring model is phenomenological, not electromagnetic inverse design.
+Use the same database file for submitters and workers on one machine:
 
-## Scientific boundaries
+```bash
+optiqai submit --spec examples/film_workflow.json --db runs.sqlite3 --request-key film-01
+optiqai worker --once --db runs.sqlite3
+optiqai job --job-id JOB_ID --db runs.sqlite3
+```
 
-Independent Gaussian noise is assumed. Local covariance is a linear approximation, not a global uncertainty guarantee; active bounds and multimodality can invalidate it. The planner uses local scalar information gain per cost, not full Bayesian experimental design. Residual agreement alone does not establish structural fidelity. Content hashes detect changes to a payload but do not authenticate its origin. All demos are synthetic. No real instrument control, commercial service, trained neural network, or experimental validation is included.
+The submit response contains the job ID. Leave off `--once` to run a polling worker. Multiple worker processes can claim from the same queue. Each claim and terminal state transition is atomic, and operation versions are pinned at submission. A repeated request key with the same input returns the original job. Retrying failed jobs keeps the same spec and increments the attempt number when a worker claims it.
 
-## Next validation gates
+If a worker exits during an operation, the job remains running. After confirming the original worker has stopped, use `optiqai abandon --job-id JOB_ID --db runs.sqlite3`, then `optiqai retry --job-id JOB_ID --db runs.sqlite3`. Use idempotent operations when they have external side effects. An operation can perform a side effect before the worker records its outcome.
 
-Measured spectra with reference thickness; multiple instruments and calibration transfer; empirical interval coverage; paired microscopy data and structural fidelity; real photonic measurements; instrument adapters and safe execution policies; persistent experiment tracing and enterprise observability. Compare against established baselines before making performance claims.
+For a loopback HTTP client, start `python -m optiqai.server --enable-jobs --db runs.sqlite3` and run a worker against that file. Submit a workflow object with `POST /api/jobs` and optionally send an `Idempotency-Key` header. The server returns HTTP 202 and the job record. Use `GET /api/jobs/{id}` for status and terminal output, and `GET /api/operations` for available operation versions. The existing demonstration and fitting routes continue to write their run history.
+
+Use a local filesystem for SQLite. The queue is single-host. Remote or multi-tenant deployment requires a shared execution backend, authentication, and resource isolation. Load only trusted operations. Content hashes detect incidental changes to stored specs and results.
+
+## Extend the SDK
+
+Implement an operation that accepts a JSON parameter object and returns finite JSON data. Register it with an explicit name and version. The Python SDK can use a custom registry for direct workflows and durable workers. Keep registered versions available for queued jobs. See [Plugins](PLUGINS.md).
+
+See [Validation](VALIDATION.md) for numerical tolerances, synthetic data assumptions, and the measurements required to validate performance on physical instruments.

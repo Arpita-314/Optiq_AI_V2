@@ -1,6 +1,6 @@
 # OptiqAI
 
-Research-stage scientific computing and experiment evaluation infrastructure.
+Scientific workflow execution, numerical inference, and experiment evaluation for a trusted local environment.
 
 ## Working application
 
@@ -26,7 +26,7 @@ Open http://127.0.0.1:8000 for real numerical execution, spectral fitting and lo
 
 ## Limits
 
-No validated real-instrument integrations, calibrated cross-instrument transfer, trained AI, global uncertainty guarantees or enterprise observability yet. The optical examples are simplified research models. See [SDK documentation](scientific_ai/README.md).
+The optical models and learned surrogate are evaluated on analytical references and synthetic data. Physical instrument validation and shared multi-tenant deployment remain outside the verified scope. See [SDK documentation](scientific_ai/README.md).
 
 ## Developer tools (v0.3)
 
@@ -37,3 +37,9 @@ Container: `cd scientific_ai && docker build -t optiqai . && docker run --rm opt
 ## Configurable workflows (v0.4)
 
 `python -m optiqai workflow --spec examples/film_workflow.json` executes a versioned JSON graph from the scientific_ai directory. `python -m optiqai operations` lists built-in operations. See [plugin documentation](scientific_ai/PLUGINS.md). External plugins must be installed locally and explicitly trusted.
+
+## Durable workflow execution (v1.0)
+
+Install the package from `scientific_ai` to use the `optiqai` CLI. Versioned workflows can be submitted to a local SQLite queue and executed by cooperating worker processes. See the [SDK guide](scientific_ai/README.md) for submission, worker recovery, and the loopback API.
+
+Run `optiqai scientific-benchmark` for the analytical checks and synthetic thin-film evaluation.

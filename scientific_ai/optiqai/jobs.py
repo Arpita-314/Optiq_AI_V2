@@ -27,6 +27,7 @@ class JobStore:
                 CREATE TABLE IF NOT EXISTS workflow_jobs (
                     id TEXT PRIMARY KEY,
                     request_key TEXT UNIQUE,
+                    request_sha256 TEXT NOT NULL,
                     spec TEXT NOT NULL,
                     spec_sha256 TEXT NOT NULL,
                     state TEXT NOT NULL CHECK(state IN ('queued','running','succeeded','failed')),
@@ -59,22 +60,28 @@ class JobStore:
             not isinstance(request_key, str) or not 1 <= len(request_key) <= 128
         ):
             raise ValueError("Expected a request key of 1–128 characters")
-        snapshot = trace(pin_spec(spec, registry))
+        request = trace(spec)
         now = _now()
+        job_id = str(uuid4())
         with self._connect() as db:
-            job_id = str(uuid4())
-            db.execute("""
-                INSERT INTO workflow_jobs (id, request_key, spec, spec_sha256, state, created, updated)
-                VALUES (?, ?, ?, ?, 'queued', ?, ?)
-                ON CONFLICT(request_key) DO NOTHING
-            """, (job_id, request_key, json.dumps(snapshot["payload"]), snapshot["sha256"], now, now))
+            db.execute("BEGIN IMMEDIATE")
+            existing = None
             if request_key is not None:
-                row = db.execute(
-                    "SELECT id, spec_sha256 FROM workflow_jobs WHERE request_key = ?", (request_key,)
+                existing = db.execute(
+                    "SELECT id, request_sha256 FROM workflow_jobs WHERE request_key = ?", (request_key,)
                 ).fetchone()
-                if row["spec_sha256"] != snapshot["sha256"]:
+            if existing is not None:
+                if existing["request_sha256"] != request["sha256"]:
                     raise ValueError("Request key already used for a different workflow")
-                job_id = row["id"]
+                job_id = existing["id"]
+            else:
+                snapshot = trace(pin_spec(request["payload"], registry))
+                db.execute("""
+                    INSERT INTO workflow_jobs (
+                        id, request_key, request_sha256, spec, spec_sha256, state, created, updated
+                    ) VALUES (?, ?, ?, ?, ?, 'queued', ?, ?)
+                """, (job_id, request_key, request["sha256"], json.dumps(snapshot["payload"]),
+                      snapshot["sha256"], now, now))
         return self.get(job_id)
 
     def get(self, job_id):
